@@ -65,8 +65,15 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Required database indexes
-productSchema.index({ category: 1 });
+productSchema.index(
+  { category: 1 },
+  {
+    collation: {
+      locale: "en",
+      strength: 2,
+    },
+  }
+);
 productSchema.index({ productName: 1 });
 productSchema.index({ lastUpdated: -1, _id: -1 });
 const Product = mongoose.model("Product", productSchema);

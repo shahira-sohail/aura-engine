@@ -110,24 +110,34 @@ export const getInventory = async (req, res) => {
     }
 
     if (category) {
-      filter.category = new RegExp(
-        `^${escapeRegex(category.trim())}$`,
-        "i"
-      );
+      filter.category = category.trim();
     }
 
     const skip = (currentPage - 1) * pageLimit;
 
     // Fetch products and total count concurrently
-    const [products, totalRecords] = await Promise.all([
-      Product.find(filter)
-        .select("-__v")
-        .sort(sortOptions)
-        .skip(skip)
-        .limit(pageLimit)
-        .lean(),
+    const inventoryQuery = Product.find(filter)
+      .select("-__v")
+      .sort(sortOptions)
+      .skip(skip)
+      .limit(pageLimit)
+      .lean();
 
-      Product.countDocuments(filter),
+    const countQuery = Product.countDocuments(filter);
+
+    if (category) {
+      const categoryCollation = {
+        locale: "en",
+        strength: 2,
+      };
+
+      inventoryQuery.collation(categoryCollation);
+      countQuery.collation(categoryCollation);
+    }
+
+    const [products, totalRecords] = await Promise.all([
+      inventoryQuery,
+      countQuery,
     ]);
 
     const totalPages = Math.ceil(totalRecords / pageLimit);

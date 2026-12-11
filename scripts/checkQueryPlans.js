@@ -3,11 +3,16 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
 
-const printPlan = async (label, filter, sort = {}) => {
-  const result = await Product.find(filter)
+const printPlan = async (label, filter, sort = {}, collation) => {
+  let query = Product.find(filter)
     .sort(sort)
-    .limit(50)
-    .explain("executionStats");
+    .limit(50);
+
+  if (collation) {
+    query = query.collation(collation);
+  }
+
+  const result = await query.explain("executionStats");
 
   console.log(`\n========== ${label} ==========`);
 
@@ -44,19 +49,28 @@ const run = async () => {
       productName: sample.productName,
     });
 
-    await printPlan("Category - current API filter", {
-      category: new RegExp(
-        `^${sample.category.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-        "i"
-      ),
-    });
+    await printPlan(
+      "Category - current API filter",
+      {
+        category: sample.category,
+      },
+      {},
+      {
+        locale: "en",
+        strength: 2,
+      }
+    );
 
-    await printPlan("Search - current API filter", {
-      $or: [
-        { productName: new RegExp(sample.productName, "i") },
-        { sku: new RegExp(sample.sku, "i") },
-      ],
-    }, { lastUpdated: -1 });
+    await printPlan(
+      "Search - current API filter",
+      {
+        $or: [
+          { productName: new RegExp(sample.productName, "i") },
+          { sku: new RegExp(sample.sku, "i") },
+        ],
+      },
+      { lastUpdated: -1 }
+    );
 
     await printPlan("Default inventory listing", {}, {
       lastUpdated: -1,
